@@ -1,0 +1,47 @@
+name: Build Godot Android APK
+
+on:
+  push:
+    branches:
+      - main   # غيرها لو عندك فرع مختلف
+  workflow_dispatch:  # تشغيل يدوي من Actions
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. سحب المشروع
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      # 2. تنزيل Godot (نسخة Headless + Export templates)
+      - name: Download Godot
+        run: |
+          wget https://downloads.tuxfamily.org/godotengine/4.2.1/Godot_v4.2.1-stable_linux_headless.64.zip -O godot.zip
+          unzip godot.zip -d godot
+          wget https://downloads.tuxfamily.org/godotengine/4.2.1/Godot_v4.2.1-stable_export_templates.tpz -O templates.tpz
+          mkdir -p ~/.local/share/godot/templates/4.2.1.stable
+          unzip templates.tpz -d ~/.local/share/godot/templates/4.2.1.stable
+
+      # 3. تثبيت Java + Android SDK/NDK
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk unzip wget
+          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
+          echo "PATH=$JAVA_HOME/bin:$PATH" >> $GITHUB_ENV
+
+      # 4. تصدير APK (Debug)
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot/Godot_v4.2.1-stable_linux_headless.64 --headless --verbose \
+            --export-debug "Android" build/mygame-debug.apk
+
+      # 5. حفظ الـ APK في الـ GitHub Actions artifacts
+      - name: Upload APK
+        uses: actions/upload-artifact@v3
+        with:
+          name: mygame-apk
+          path: build/mygame-debug.apk
